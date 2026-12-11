@@ -12,6 +12,7 @@ const AlertsView = lazy(() => import("./app/AlertsView"));
 const CopilotView = lazy(() => import("./app/CopilotView"));
 const BenchmarksView = lazy(() => import("./app/BenchmarksView"));
 const FeedbackView = lazy(() => import("./app/FeedbackView"));
+const CrossBankView = lazy(() => import("./app/CrossBankView"));
 
 function Loading() { return <div className="boot" role="status" aria-live="polite"><span className="spin" /><span className="mono">loading…</span></div>; }
 
@@ -23,6 +24,7 @@ export default function App() {
         <Suspense fallback={<Loading />}>
           <Routes>
             <Route path="/" element={<Landing />} />
+            <Route path="/cross-bank-intelligence" element={<Navigate to="/app/cross-bank-intelligence" replace />} />
             <Route path="/app" element={<RunProvider><Shell /></RunProvider>}>
               <Route index element={<Navigate to="dataset" replace />} />
               <Route path="live" element={<LiveView />} />
@@ -32,6 +34,7 @@ export default function App() {
               <Route path="copilot" element={<CopilotView />} />
               <Route path="benchmarks" element={<BenchmarksView />} />
               <Route path="feedback" element={<FeedbackView />} />
+              <Route path="cross-bank-intelligence" element={<CrossBankView />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

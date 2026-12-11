@@ -227,6 +227,10 @@ def investigate(alert_id: str, body: InvestigateBody, db: Session = Depends(get_
 from .live_cases import router as _live_cases  # noqa: E402
 app.include_router(_live_cases, dependencies=[Depends(require_token)])
 
+from ..cross_bank_intelligence.router import router as _cross_bank  # noqa: E402
+app.include_router(_cross_bank, prefix="/api/v1/cross-bank", tags=["cross-bank"], dependencies=[Depends(require_token)])
+app.include_router(_cross_bank, prefix="/api/cross-bank", tags=["cross-bank"], dependencies=[Depends(require_token)], include_in_schema=False)
+
 
 @app.post("/api/v1/agent/plan", dependencies=[Depends(require_token)])
 def agent_plan(body: PlanBody) -> dict:

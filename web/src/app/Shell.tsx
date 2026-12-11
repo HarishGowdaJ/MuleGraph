@@ -5,7 +5,7 @@ import { Link, NavLink, useLocation, useOutlet } from "react-router-dom";
 import { useRun } from "./RunContext";
 import { useEngine } from "../lib/backend";
 
-const VIEWS = [["live", "Live", "◔", true], ["dataset", "Dataset", "◫", true], ["network", "Network", "◉", true], ["alerts", "Alerts", "⚑", true], ["copilot", "Copilot", "✦", true], ["benchmarks", "Benchmarks", "▤", true], ["feedback", "Feedback", "✓", true]] as const;
+const VIEWS = [["live", "Live", "◔", true], ["dataset", "Dataset", "◫", true], ["network", "Network", "◉", true], ["alerts", "Alerts", "⚑", true], ["copilot", "Copilot", "✦", true], ["benchmarks", "Benchmarks", "▤", true], ["feedback", "Feedback", "✓", true], ["cross-bank-intelligence", "Cross-Bank", "⛨", true]] as const;
 
 export default function Shell() {
   const loc = useLocation(); const { run } = useRun(); const engine = useEngine();

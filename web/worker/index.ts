@@ -5,12 +5,12 @@
 interface Env { BACKEND_URL?: string; BACKEND_TOKEN?: string }
 const NOTICE = "Synthetic data only. Scores indicate anomalous patterns, not guilt. Human review required.";
 const ALLOWED = new Set(["GET", "POST", "PUT", "DELETE"]);
-const PATH_RE = /^\/api\/v1\/[A-Za-z0-9._~\-/]*$/; // no encoded slashes, no query smuggling in the path
+const PATH_RE = /^\/api\/(v1|cross-bank)\/[A-Za-z0-9._~\-/]*$/; // no encoded slashes, no query smuggling in the path
 const MAX_BODY = 10_000_000, TIMEOUT_MS = 25_000;
 
 function backendBase(env: Env): URL | null {
   if (!env.BACKEND_URL) return null;
-  try { const u = new URL(env.BACKEND_URL); return u.protocol === "https:" || u.hostname === "localhost" ? u : null; } catch { return null; }
+  try { const u = new URL(env.BACKEND_URL); return u.protocol === "https:" || u.hostname === "localhost" || u.hostname === "127.0.0.1" ? u : null; } catch { return null; }
 }
 const json = (data: unknown, status = 200, extra: HeadersInit = {}) => Response.json(data, { status, headers: { "cache-control": "no-store", "x-mulehunter-notice": NOTICE, ...extra } });
 
@@ -19,7 +19,7 @@ export default {
     const url = new URL(request.url), { pathname } = url, base = backendBase(env);
     if (pathname === "/api/health") return json({ status: "ok", service: "mulehunter-web", backend: base ? "configured" : "not_configured", engine: base ? "backend" : "in-browser", notice: NOTICE, ts: new Date().toISOString() });
 
-    if (pathname.startsWith("/api/v1/")) {
+    if (pathname.startsWith("/api/v1/") || pathname.startsWith("/api/cross-bank/")) {
       if (!base) return json({ error: "backend_not_configured", engine: "in-browser", detail: "No FastAPI backend is attached; the UI uses its in-browser engines." }, 503);
       if (!ALLOWED.has(request.method)) return json({ error: "method_not_allowed" }, 405, { allow: [...ALLOWED].join(", ") });
       if (!PATH_RE.test(pathname) || pathname.includes("..") || pathname.includes("//")) return json({ error: "bad_path" }, 400);
