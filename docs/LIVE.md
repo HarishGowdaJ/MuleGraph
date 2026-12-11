@@ -13,10 +13,12 @@ Open **/app/live** (first item in the sidebar, or "Try MULEHUNTER LIVE" on the h
 
 Second mode, **Full replay from empty**, replays `live_demo_combined.csv` from an empty state. **Load CSV… / Paste CSV** replaces the injected feed (required columns: `transaction_id, source_account, destination_account, amount, timestamp`; `currency`, `channel`, `scenario_label` optional; any account/transaction ID format). In injection mode the rows must be later than the baseline end (2026-12-10 06:39 UTC).
 
+**◉ Watch a file…** (Chrome/Edge on a computer) picks a CSV on your machine and re-reads it every second; rows you add and save are ingested live, in time order, without uploading anything. Step-by-step demo with ready-to-paste rows: [LIVE_FILE_DEMO.md](LIVE_FILE_DEMO.md).
+
 ## Detectors (shared/live.ts, pure TypeScript)
 | Pattern | Evidence (×1 time scale) |
 |---|---|
-| Funnel | ≥3 distinct senders into one account in 3 h; then % of funds forwarded (paying out much more than came in counts *against*), holding time, fan-out; weighted down when the senders are busy accounts (business sweeps) |
+| Funnel | ≥3 distinct senders into one account in 3 h; then % of funds forwarded (paying out much more than came in counts *against*), holding time, fan-out; weighted down when the senders are busy accounts (business sweeps); in the slow (multi-day) variants, payments to merchant-like accounts (≥10 distinct payers, almost no payments out) are spending, not forwarding |
 | Layering chain | consecutive hops (≤30 min apart) each forwarding 70–115 % of the previous amount (noisy hops count for less); ≥3 hops to alert |
 | Split & reconverge | one source → ≥3 near-equal pieces (spread ≤20 %) within 1 h; recipients forwarding to the same account |
 | Cyclic wash | a transfer closes a 3–4 account, time-ordered loop with amounts within 70 % of each other |
@@ -35,7 +37,7 @@ Second mode, **Full replay from empty**, replays `live_demo_combined.csv` from a
 | amounts ±30 % | 2/4 | 3/4 (the layering chain is missed) |
 | **total / false alerts** | **19/36, 0** | **35/36, 0** |
 
-The first multi-scale version raised a false alert on the baseline: a payment aggregator (15 merchant sweeps each morning, supplier wires through the day) is structurally a slow funnel. The fix was the two funnel rules above (busy senders, paying out more than received), not a threshold bump.
+The first multi-scale version raised a false alert on the baseline: a payment aggregator (15 merchant sweeps each morning, supplier wires through the day) is structurally a slow funnel. The fix was the two funnel rules above (busy senders, paying out more than received), not a threshold bump. Later, a person repaid by five friends who then shopped for about that amount raised a slow-funnel alert; merchant payments no longer count as forwarding in the slow variants (fast variants still count them, so quick cash-outs through a busy collection account are still seen). The red-team matrix (35/36, 0 false) and the IBM run (69 alerts, 16 with laundering) are unchanged.
 
 **Real-format stress test** (`npx tsx scripts/ibm_live.mts 300000`, local only): the first 300,000 transfers of the IBM AMLworld slice (0.53 % laundering-tagged).
 
@@ -74,5 +76,5 @@ Nothing on the board recommends or takes action against an account; an analyst d
 
 ## Limits (be honest in a demo)
 - The thresholds were tuned on this small synthetic dataset plus the red-team variants, so 35/36 and 0 false alerts show the pipeline works, not how it generalises; the IBM run is the only outside check. Other legitimate traffic (for example batch refunds) can look like a funnel or split.
-- Everything runs in the browser; there is no backend streaming or file-watcher. "Offline" means no network is needed once the page is loaded.
+- Everything runs in the browser; there is no backend streaming. "Offline" means no network is needed once the page is loaded.
 - Scores are anomaly indicators for analyst review, not findings about anyone. No automated action is taken.

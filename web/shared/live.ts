@@ -66,9 +66,10 @@ export class LiveEngine {
   private inE = new Map<string, E[]>(); private outE = new Map<string, E[]>();
   private links = SCALES.map(() => new Map<string, { len: number; prev: string | null }>()); private byId = new Map<string, E>();
   private clusters = new Map<string, Cluster>(); private deg = new Map<string, number>();
+  private payers = new Map<string, Set<string>>(); private outN = new Map<string, number>();   // for recognising merchant-like accounts
   seq = 0; lastT = 0;
 
-  reset(): void { this.inE.clear(); this.outE.clear(); this.links.forEach((l) => l.clear()); this.byId.clear(); this.clusters.clear(); this.deg.clear(); this.seq = 0; this.lastT = 0; }
+  reset(): void { this.inE.clear(); this.outE.clear(); this.links.forEach((l) => l.clear()); this.byId.clear(); this.clusters.clear(); this.deg.clear(); this.payers.clear(); this.outN.clear(); this.seq = 0; this.lastT = 0; }
   snapshot(): Cluster[] { return [...this.clusters.values()].sort((a, b) => b.score - a.score || b.lastT - a.lastT); }
 
   private recent(m: Map<string, E[]>, a: string, tmin: number): E[] {
@@ -82,6 +83,7 @@ export class LiveEngine {
     const e: E = { id: tx.id, src: tx.src, dst: tx.dst, amt: tx.amount, t: tx.t };
     (this.inE.get(e.dst) ?? this.inE.set(e.dst, []).get(e.dst)!).push(e);
     (this.outE.get(e.src) ?? this.outE.set(e.src, []).get(e.src)!).push(e);
+    { const p = this.payers.get(e.dst) ?? this.payers.set(e.dst, new Set()).get(e.dst)!; if (p.size < 64) p.add(e.src); } this.outN.set(e.src, (this.outN.get(e.src) ?? 0) + 1);
     this.byId.set(e.id, e); this.deg.set(e.src, (this.deg.get(e.src) ?? 0) + 1); this.deg.set(e.dst, (this.deg.get(e.dst) ?? 0) + 1);
     const touched: Cluster[] = [], raised: Cluster[] = [];
     const up = (c: Cluster | null) => { if (!c) return; touched.push(c); if (c.status === "alert" && c.alertSeq === this.seq) raised.push(c); };
@@ -140,10 +142,15 @@ export class LiveEngine {
   }
 
   // ---- funnel: several senders -> one account that rapidly forwards (most of) the money to several recipients -------------------
+  /** Many distinct payers and hardly any payments out: a shop, biller or other collection account. */
+  private merchantLike(a: string): boolean { const p = this.payers.get(a)?.size ?? 0; return p >= 10 && (this.outN.get(a) ?? 0) <= p * 0.1; }
+
   private evalFunnel(a: string, now: number, k = 1): Cluster | null {
     const ins = this.recent(this.inE, a, now - FUNNEL_W * k), uIn = new Set(ins.map((x) => x.src));
     if (uIn.size < 3) return null;
-    const outs = this.recent(this.outE, a, ins[0].t), uOut = new Set(outs.map((x) => x.dst));
+    // In the slow (multi-day) variants, payments to merchant-like accounts (many distinct payers, almost no payments out) are
+    // ordinary spending, not forwarding: someone repaid by friends who then shops is not a funnel. Fast variants still count them.
+    const allOuts = this.recent(this.outE, a, ins[0].t), outs = k > 1 ? allOuts.filter((x) => !this.merchantLike(x.dst)) : allOuts, spent = allOuts.length - outs.length, uOut = new Set(outs.map((x) => x.dst));
     const inSum = ins.reduce((s, x) => s + x.amt, 0), outSum = outs.reduce((s, x) => s + x.amt, 0);
     const fanIn = clamp((uIn.size - 2) / 4);
     let score = 0.3 * fanIn; const reasons = [`${uIn.size} distinct senders paid ${a} within ${mins(ins[ins.length - 1].t - ins[0].t)} (${inr(inSum)})`];
@@ -154,6 +161,7 @@ export class LiveEngine {
       score = 0.2 * fanIn + 0.3 * ptS + 0.25 * speed * gate + 0.25 * fanOut * gate;
       reasons.push(`${Math.round(Math.min(pt, 1.2) * 100)}% of received funds forwarded (${inr(outSum)}) with a median holding time of ${mins(Math.max(0, hold))}`, `fan-out to ${uOut.size} account${uOut.size > 1 ? "s" : ""}`);
     }
+    if (spent) reasons.push(`${spent} payment${spent > 1 ? "s" : ""} to merchant-like accounts not counted as forwarding (slow variant)`);
     const sDeg = median([...uIn].map((x) => this.deg.get(x) ?? 0));
     if (sDeg > 30) { score *= 0.6; reasons.push(`senders are busy accounts (median ${Math.round(sDeg)} transfers each), typical of business sweeps — weighted down`); }
     return this.upsert(`funnel:${a}`, "funnel", a, score, [a, ...uIn, ...uOut], [...ins, ...outs].map((x) => x.id), reasons, now, k);

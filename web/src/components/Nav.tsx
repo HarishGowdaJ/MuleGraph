@@ -21,7 +21,7 @@ export default function Nav() {
   }, []);
   return (
     <motion.nav className="nav" initial={{ y: -80, opacity: 0 }} animate={{ y: hidden ? -90 : 0, opacity: 1 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>
-      <a href="#hero" className="brand"><Logo /><span>MULEHUNTER <b>AI</b></span></a>
+      <a href="#hero" className="brand"><Logo size={typeof window !== "undefined" && window.innerWidth <= 480 ? 38 : 46} /><span>MULEHUNTER <b>AI</b></span></a>
       <div className="nav-links">
         {LINKS.map(([id, label]) => (
           <a key={id} href={"#" + id} className={active === id ? "active" : ""}>

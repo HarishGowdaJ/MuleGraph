@@ -3,13 +3,34 @@
 .nav{position:fixed;top:14px;left:50%;translate:-50% 0;width:min(1240px,calc(100% - 28px));padding:10px 18px;display:flex;align-items:center;justify-content:space-between;background:rgba(7,11,20,.78);backdrop-filter:blur(18px);border:1px solid var(--border);border-radius:999px;z-index:900;box-shadow:0 12px 40px rgba(0,0,0,.45)}
 .brand{display:flex;align-items:center;gap:10px;font-family:var(--font-display);font-weight:700;font-size:.98rem;letter-spacing:.06em;text-decoration:none}
 .brand b{color:var(--cyan)}
-.logo-mark{display:block;border-radius:8px;box-shadow:0 0 18px rgba(0,240,255,.2);transition:transform .3s,box-shadow .3s}
-.brand:hover .logo-mark{transform:rotate(-6deg) scale(1.08);box-shadow:0 0 24px rgba(0,240,255,.45)}
-.logo-n{transform-box:fill-box;transform-origin:center;animation:logoPulse 3.6s ease-in-out infinite}
-.logo-n2{animation-delay:.5s}.logo-n3{animation-delay:1s}
-.logo-flow{stroke-dasharray:14 86;animation:logoFlow 3.6s linear infinite;filter:drop-shadow(0 0 2px #00f0ff)}
-@keyframes logoPulse{0%,100%{transform:scale(1)}12%{transform:scale(1.35)}30%{transform:scale(1)}}
-@keyframes logoFlow{from{stroke-dashoffset:14}to{stroke-dashoffset:-86}}
+.logo-mark{--lg-struct:rgba(125,211,252,.55);display:block;overflow:visible;filter:drop-shadow(0 0 6px rgba(0,240,255,.25));transition:transform .4s cubic-bezier(.2,.8,.2,1),filter .4s}
+.brand:hover .logo-mark{transform:scale(1.1) rotate(-4deg);filter:drop-shadow(0 0 10px rgba(0,240,255,.45)) drop-shadow(0 0 8px rgba(255,46,99,.3))}
+/* intro: cubes fly out of the hub, beams draw in */
+.logo-cube{transform-box:view-box;animation:lgOut .95s cubic-bezier(.2,1.25,.3,1) both}
+/* canvas intro (logoIntro.ts) runs over the mark, then the SVG cubes fade in exactly where the canvas left them */
+.logo-wrap{position:relative;display:inline-block;flex:none}
+.logo-intro{position:absolute;pointer-events:none;z-index:2}
+.logo-mark.intro .logo-cube{animation:none;opacity:0;transition:opacity .4s ease}
+.logo-mark.intro.handed .logo-cube{opacity:1}
+.brand-intro>span:last-child{opacity:0;transform:translateX(-6px);filter:blur(5px)}
+.brand-intro.brand-reveal>span:last-child{opacity:1;transform:none;filter:none;transition:opacity .6s cubic-bezier(.16,1,.3,1),transform .7s cubic-bezier(.16,1,.3,1),filter .6s}
+.logo-bob{animation:lgBob 3s ease-in-out infinite}
+.logo-beam{stroke-dasharray:100;stroke-dashoffset:100;animation:lgDraw .6s cubic-bezier(.16,1,.3,1) forwards}
+.logo-beam-s{opacity:.7}.logo-beam-h{filter:drop-shadow(0 0 1.4px #ff2e63)}
+.logo-packet{stroke-dasharray:7 200;stroke-dashoffset:7;opacity:0;animation:lgPacket 2s linear infinite;filter:drop-shadow(0 0 1px #fff)}
+.logo-glow{opacity:0;transform-box:fill-box;transform-origin:center;animation:lgGlowIn .8s calc(var(--t0,0s) + .6s) forwards,lgBreathe 2.8s calc(var(--t0,0s) + 1.4s) ease-in-out infinite}
+.logo-glow-mule{animation-delay:calc(var(--t0,0s) + .8s),calc(var(--t0,0s) + 1.6s);animation-duration:.8s,2.2s}
+.logo-core{transform-box:fill-box;transform-origin:center;mix-blend-mode:screen;animation:lgCore 2.4s ease-in-out infinite}.logo-core-1{animation-duration:1.8s}
+.logo-radar{transform-box:fill-box;transform-origin:center;opacity:0;animation:lgRadar 2.8s calc(var(--t0,0s) + 1.3s) ease-out infinite}
+@keyframes lgOut{from{transform:translate(var(--dx),var(--dy)) scale(.25) rotate(-90deg);opacity:0}55%{opacity:1}to{transform:none;opacity:1}}
+@keyframes lgBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-.9px)}}
+@keyframes lgDraw{to{stroke-dashoffset:0}}
+@keyframes lgPacket{0%{stroke-dashoffset:7;opacity:0}10%{opacity:1}85%{opacity:1}100%{stroke-dashoffset:-100;opacity:0}}
+@keyframes lgGlowIn{to{opacity:1}}
+@keyframes lgBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+@keyframes lgCore{0%,100%{opacity:.35;transform:scale(.85)}50%{opacity:.85;transform:scale(1.1)}}
+@keyframes lgRadar{0%{opacity:.9;transform:scale(.55)}100%{opacity:0;transform:scale(1.9)}}
+@media (prefers-reduced-motion:reduce){.logo-cube,.logo-bob,.logo-packet,.logo-glow,.logo-core,.logo-radar,.logo-beam{animation:none}.logo-beam{stroke-dashoffset:0}.logo-glow{opacity:1}.logo-core{opacity:.6}}
 .nav-links{display:flex;gap:6px}
 .nav-links a{position:relative;padding:6px 12px;color:var(--text-2);text-decoration:none;font-size:.84rem;font-weight:500;transition:color .2s}
 .nav-links a:hover,.nav-links a.active{color:var(--cyan)}
@@ -368,4 +389,15 @@ select.inp{font-family:var(--font-mono)}.modes button{white-space:nowrap}.modes 
   .console-bar{font-size:.62rem;gap:8px}
   .console-bar>span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
   .step{padding-right:4px}
+}
+
+/* phones: the pinned pipeline console gets an opaque backing from the top of the screen down,
+   so the step text, notes and coins scrolling underneath are hidden instead of showing through */
+@media(max-width:980px){
+  .scrolly-sticky{isolation:isolate}
+  .scrolly-sticky::before{content:"";position:absolute;z-index:-1;left:50%;width:100vw;transform:translateX(-50%);top:-72px;bottom:-26px;
+    background:var(--bg-0);-webkit-mask:linear-gradient(180deg,#000 calc(100% - 22px),transparent);mask:linear-gradient(180deg,#000 calc(100% - 22px),transparent)}
+  .scrolly-sticky .console{background:var(--bg-1)}
+  html[data-theme="light"] .scrolly-sticky::before{background:#eaf2ff}
+  html[data-theme="light"] .scrolly-sticky .console{background:#fbfdff}
 }

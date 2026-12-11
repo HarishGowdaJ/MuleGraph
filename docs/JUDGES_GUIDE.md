@@ -106,4 +106,4 @@ Train the streaming thresholds on real labelled data; add the missed noisy-chain
 | Shared case store | `backend/src/mulehunter/api/live_cases.py` |
 | Tests | `backend/tests/`, `web/scripts/test_*.mts`, `web/scripts/redteam_matrix.mts` |
 
-More: `PROJECT_OVERVIEW.md`, `TECH_STACK.md`, `DATASETS.md`, `LIVE.md`, `EVALUATION.md`, `IBM_EVAL.md`.
+More: `PROJECT_OVERVIEW.md`, `TECH_STACK.md`, `DATASETS.md`, `LIVE.md`, `LIVE_FILE_DEMO.md`, `EVALUATION.md`, `IBM_EVAL.md`.
