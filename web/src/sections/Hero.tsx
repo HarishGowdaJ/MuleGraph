@@ -1,6 +1,9 @@
 import { motion, useScroll, useTransform, AnimatePresence } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import HeroCanvas from "../components/HeroCanvas";
+import { lazy, Suspense } from "react";
+import { MARKS } from "../components/marks";
+const LogoOrbit = lazy(() => import("../components/LogoOrbit"));     // three.js loads in its own chunk after first paint
 import { Magnetic, CountUp } from "../components/Primitives";
 
 const MULE_LOG = [
@@ -23,6 +26,7 @@ const NORMAL_LOG = [
 export default function Hero() {
   const [mode, setMode] = useState<"normal" | "mule">("mule");
   const [hover, setHover] = useState<string | null>(null);
+  const [mark, setMark] = useState<string | null>(null);
   const [n, setN] = useState(0);
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
@@ -35,6 +39,7 @@ export default function Hero() {
     <section id="hero" ref={ref} className="hero">
       <motion.div className="hero-canvas-wrap" style={{ y }}><HeroCanvas mode={mode} onHover={setHover} /></motion.div>
       <div className="hero-vignette" />
+      <div className="hero-watermark" aria-hidden="true">MULEHUNTER</div>
       <div className="container">
         <motion.div className="hero-grid" style={{ opacity: fade }}>
           <div>
@@ -63,36 +68,56 @@ export default function Hero() {
             </motion.div>
           </div>
 
-          <motion.div className="hud" initial={{ opacity: 0, x: 40, rotateY: -8 }} animate={{ opacity: 1, x: 0, rotateY: 0 }} transition={{ delay: 0.9, duration: 1, ease: [0.22, 1, 0.36, 1] }}>
-            <div className="hud-head">
-              <span className="mono hud-title"><i className="live-dot" /> LIVE GRAPH TELEMETRY</span>
-              <div className="seg">
-                {(["normal", "mule"] as const).map((m) => (
-                  <button key={m} onClick={() => setMode(m)} className={mode === m ? "on " + m : ""}>
-                    {mode === m && <motion.span layoutId="seg-pill" className="seg-pill" />}
-                    <span>{m === "normal" ? "Normal flow" : "Mule burst"}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="hud-grid">
-              <Stat label="Pass-through (6h)" value={mule ? 0.94 : 0.31} dec={2} suffix="x" color={mule ? "var(--crimson)" : "var(--emerald)"} k={mode} />
-              <Stat label="Median holding" value={mule ? 4.3 : 412} dec={mule ? 1 : 0} suffix={mule ? " min" : " min"} color={mule ? "var(--amber)" : "var(--text-1)"} k={mode} />
-              <Stat label="Temporal GNN score" value={mule ? 0.918 : 0.042} dec={3} color={mule ? "var(--crimson)" : "var(--emerald)"} k={mode} />
-              <div className="hud-stat"><div className="hud-label">Claim verification</div><div className="hud-val" style={{ color: "var(--emerald)" }}>100% cited</div></div>
-            </div>
-            <div className="hud-log mono">
-              <AnimatePresence initial={false}>
-                {log.map((l) => (
-                  <motion.div key={mode + l[0]} initial={{ opacity: 0, x: -16, height: 0 }} animate={{ opacity: 1, x: 0, height: "auto" }} className="log-row">
-                    <span className="t">{l[0]}</span><span>{l[1]}</span><span className={mule ? "bad" : "ok"}>{l[2]}</span><span className="t">{l[3]}</span>
-                  </motion.div>
-                ))}
-              </AnimatePresence>
-            </div>
-            <div className="hud-foot mono"><span>{hover ? <>inspecting <b style={{ color: "var(--cyan)" }}>{hover}</b></> : "hover a node to inspect"}</span><span style={{ color: "var(--cyan)" }}>PyG • NetworkX • LangGraph</span></div>
+          <motion.div className="hero-orbit" initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.5, duration: 1.2, ease: [0.22, 1, 0.36, 1] }}>
+            <Suspense fallback={null}><LogoOrbit onHover={setMark} /></Suspense>
+            <div className="orbit-caption mono">{mark ? <><i className="live-dot" /> {mark}</> : <><i className="live-dot" /> payment rails · banks · card networks</>}</div>
           </motion.div>
         </motion.div>
+
+        <div className="logo-rail" aria-label="Banks and card networks whose payment rails the synthetic scenarios model">
+          {[0, 1].map((row) => (
+            <div key={row} className={"rail-track" + (row ? " rev" : "")}>
+              {[0, 1].flatMap((k) => (row ? [...MARKS].reverse() : MARKS).map((m) => (
+                <span key={k + m.file} className="rail-chip" aria-hidden={k === 1 || undefined}><img src={"/logos/" + m.file} alt={k ? "" : m.name} loading="lazy" /></span>
+              )))}
+            </div>
+          ))}
+          <p className="rail-note">Modelled on the rails money mules move through: UPI, card networks and retail banks. Logos are trademarks of their owners, shown for illustration only. No affiliation, partnership, endorsement or data from any of them.</p>
+        </div>
+
+        <div className="hero-telemetry">
+            <motion.div className="hud hud-wide" initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}>
+              <div className="hud-head">
+                <span className="mono hud-title"><i className="live-dot" /> LIVE GRAPH TELEMETRY</span>
+                <div className="seg">
+                  {(["normal", "mule"] as const).map((m) => (
+                    <button key={m} onClick={() => setMode(m)} className={mode === m ? "on " + m : ""}>
+                      {mode === m && <motion.span layoutId="seg-pill" className="seg-pill" />}
+                      <span>{m === "normal" ? "Normal flow" : "Mule burst"}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="hud-body">
+              <div className="hud-grid">
+                <Stat label="Pass-through (6h)" value={mule ? 0.94 : 0.31} dec={2} suffix="x" color={mule ? "var(--crimson)" : "var(--emerald)"} k={mode} />
+                <Stat label="Median holding" value={mule ? 4.3 : 412} dec={mule ? 1 : 0} suffix={mule ? " min" : " min"} color={mule ? "var(--amber)" : "var(--text-1)"} k={mode} />
+                <Stat label="Temporal GNN score" value={mule ? 0.918 : 0.042} dec={3} color={mule ? "var(--crimson)" : "var(--emerald)"} k={mode} />
+                <div className="hud-stat"><div className="hud-label">Claim verification</div><div className="hud-val" style={{ color: "var(--emerald)" }}>100% cited</div></div>
+              </div>
+              <div className="hud-log mono">
+                <AnimatePresence initial={false}>
+                  {log.map((l) => (
+                    <motion.div key={mode + l[0]} initial={{ opacity: 0, x: -16, height: 0 }} animate={{ opacity: 1, x: 0, height: "auto" }} className="log-row">
+                      <span className="t">{l[0]}</span><span>{l[1]}</span><span className={mule ? "bad" : "ok"}>{l[2]}</span><span className="t">{l[3]}</span>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+              </div>
+              </div>
+              <div className="hud-foot mono"><span>{hover ? <>inspecting <b style={{ color: "var(--cyan)" }}>{hover}</b></> : "hover a node to inspect"}</span><span style={{ color: "var(--cyan)" }}>PyG • NetworkX • LangGraph</span></div>
+            </motion.div>
+        </div>
 
         <div className="kpis">
           {[

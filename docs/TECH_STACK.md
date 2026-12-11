@@ -5,7 +5,7 @@ Versions are the ones installed in the development environment (December 2026). 
 ## At a glance
 | Layer | Technology |
 |---|---|
-| Frontend | React 19, TypeScript 7, Vite 8, React Router 7, Motion (animation), Lenis (smooth scroll), hand-written SVG / Canvas graphics |
+| Frontend | React 19, TypeScript 7, Vite 8, React Router 7, Motion (animation), Lenis (smooth scroll), three.js (hero logo orbit, lazy-loaded), hand-written SVG / Canvas graphics; dark default + light glass theme |
 | In-browser compute | Pure TypeScript engines in `web/shared/`, Web Workers |
 | Edge / hosting | Cloudflare Workers (static assets + TypeScript API proxy), Wrangler 4, `@cloudflare/vite-plugin` |
 | Backend API | Python 3.12+ (dev: 3.13), FastAPI, Uvicorn, Pydantic v2 + pydantic-settings |
@@ -26,6 +26,7 @@ Versions are the ones installed in the development environment (December 2026). 
 | react-router-dom | 7.18.7 | routes `/` and `/app/*` (views lazy-loaded) |
 | motion | 15.0.2 | animations: alert cards, agent trace, case map paths, demo captions |
 | lenis | 1.3.30 | smooth scrolling on the landing page |
+| three | 0.187.0 | WebGL hero: bank / card-network logos orbiting a graph core (own chunk, pauses off-screen, still frame for reduced motion) |
 | typescript | 7.0.2 | strict typing for app, shared engines and Worker |
 | vite | 8.4.2 | dev server and bundling |
 | @vitejs/plugin-react | 6.3.1 | React fast refresh |

@@ -1,3 +1,4 @@
+import ThemeToggle from "./ThemeToggle";
 import { Logo } from "./Logo";
 import { Link } from "react-router-dom";
 import { motion, useMotionValueEvent, useScroll } from "motion/react";
@@ -20,7 +21,7 @@ export default function Nav() {
   }, []);
   return (
     <motion.nav className="nav" initial={{ y: -80, opacity: 0 }} animate={{ y: hidden ? -90 : 0, opacity: 1 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>
-      <a href="#hero" className="brand"><Logo /><span>MULEHUNTER <b>AI</b></span></a>
+      <a href="#hero" className="brand"><Logo size={typeof window !== "undefined" && window.innerWidth <= 480 ? 38 : 46} /><span>MULEHUNTER <b>AI</b></span></a>
       <div className="nav-links">
         {LINKS.map(([id, label]) => (
           <a key={id} href={"#" + id} className={active === id ? "active" : ""}>
@@ -30,6 +31,7 @@ export default function Nav() {
         ))}
       </div>
       <div className="nav-cta">
+        <ThemeToggle />
         <span className="pill-status"><span className="dot" />HUMAN-IN-THE-LOOP</span>
         <Link to="/app/dataset" className="btn btn-primary" style={{ padding: "8px 15px", fontSize: ".8rem" }}>Open the app →</Link>
       </div>

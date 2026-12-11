@@ -12,7 +12,7 @@ CHANNELS = ("mobile", "web", "api_transfer", "upi_instant", "wire")
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="MULEHUNTER_", env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="MULEHUNTER_", env_file=".env", extra="ignore", populate_by_name=True)   # field names work as well as aliases
     database_url: str = "sqlite:///./data/mulehunter.db"
     data_dir: Path = Path("./data")
     backend_token: str = ""          # when set, every /api/v1 request needs "Authorization: Bearer <token>"

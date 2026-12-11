@@ -31,6 +31,9 @@ export default function LiveView() {
   const graph = useRef<GraphApi>(null), engine = useRef(new LiveEngine()), levels = useRef(new Map<string, number>()), edgeLevels = useRef(new Map<string, number>());
   const R = useRef({ queue: [] as LabelledTx[], idx: 0, acc: 0, labels: new Map<string, string>(), times: new Map<string, number>(), amount: 0, ms: 0, ingested: 0, stamps: [] as number[], lastSeen: new Map<string, number>(), seen: [] as LiveTx[], recent: [] as (LiveTx & { lvl: number })[], evMin: null as number | null, baselineEnd: 0, pauseOnAlert: false, until: 0 });
   R.current.pauseOnAlert = pauseOnAlert;
+  // "Watch a file": a CSV on the user's computer, re-read every second (File System Access API; nothing is uploaded)
+  const watch = useRef<{ handle: FileSystemFileHandle; name: string; ids: Set<string>; size: number; mod: number; rows: number } | null>(null);
+  const [watchName, setWatching] = useState<string | null>(null);
 
   useEffect(() => {
     let dead = false;
@@ -53,7 +56,8 @@ export default function LiveView() {
   const prepare = useCallback((m: Mode) => {
     if (!data) return;
     const r = R.current, e = engine.current; e.reset(); graph.current?.clear(); levels.current.clear(); edgeLevels.current.clear();
-    const base = m === "inject" ? data.normal : [], stream = m === "inject" ? (custom?.rows ?? data.mule) : (custom?.rows ?? data.combined);
+    const base = m === "inject" ? data.normal : [], stream = watch.current ? [] : m === "inject" ? (custom?.rows ?? data.mule) : (custom?.rows ?? data.combined);
+    if (watch.current) Object.assign(watch.current, { ids: new Set(), size: -1, mod: -1, rows: 0 });   // re-read the whole file after a reset
     Object.assign(r, { until: 0, idx: 0, acc: 0, amount: 0, ms: 0, ingested: 0, stamps: [], lastSeen: new Map(), seen: base.map((x) => x.tx), recent: [], evMin: null });
     r.labels = new Map([...base, ...stream].map((x) => [x.tx.id, x.label])); r.times = new Map([...base, ...stream].map((x) => [x.tx.id, x.tx.t]));
     for (const x of base) { e.ingest(x.tx); r.lastSeen.set(x.tx.src, x.tx.t); r.lastSeen.set(x.tx.dst, x.tx.t); }
@@ -77,7 +81,8 @@ export default function LiveView() {
     let last = performance.now();
     const id = setInterval(() => {
       const r = R.current, e = engine.current, now = performance.now(), dt = (now - last) / 1000; last = now;
-      r.acc += dt * speed * BASE_RATE; let n = Math.floor(r.acc); r.acc -= n;
+      if (watch.current && r.idx >= r.queue.length) { r.acc = 0; return; }   // waiting for new rows in the watched file
+      r.acc += dt * (watch.current ? Math.max(speed, 10) : speed) * BASE_RATE; let n = Math.floor(r.acc); r.acc -= n;
       if (n <= 0) return;
       let any = false, raised: Cluster | null = null, reached = false;
       while (n-- > 0 && r.idx < r.queue.length) {
@@ -98,7 +103,7 @@ export default function LiveView() {
       setStats({ n: r.ingested, amount: r.amount, velocity: r.stamps.length / 3, active: [...r.lastSeen.values()].filter((t) => t >= cut).length, evMin: r.evMin, ms: r.ingested ? r.ms / r.ingested : 0, eventT });
       if (raised) { setBanner(raised); if (r.pauseOnAlert) setPhase("paused"); }
       if (reached) { r.until = 0; setPhase("paused"); }
-      if (r.idx >= r.queue.length) finish();
+      if (r.idx >= r.queue.length && !watch.current) finish();
     }, 80);
     return () => clearInterval(id);
   }, [phase, speed, rebuildLevels, finish]);
@@ -114,6 +119,43 @@ export default function LiveView() {
     if (!p.rows.length) { setCsvMsg(p.errors[0] ?? "No valid rows."); return; }
     if (mode === "inject" && p.rows[0].tx.t < R.current.baselineEnd) { setCsvMsg(`Rows must be later than the baseline, which ends ${utc(R.current.baselineEnd)}. The first row is ${utc(p.rows[0].tx.t)}.`); return; }
     setCsvMsg(`${p.rows.length} transactions loaded from ${name}${p.skipped ? ` · ${p.skipped} skipped` : ""}. The scenario_label column (if any) is ignored by the detector.`); setCustom({ name, rows: p.rows }); setPaste(false);
+  };
+
+  /** Reads the watched file and queues rows it has not seen yet. */
+  const pollWatch = useCallback(async () => {
+    const w = watch.current; if (!w) return;
+    let f: File; try { f = await w.handle.getFile(); } catch { setCsvMsg(`Cannot read ${w.name} right now (is it open with a lock, or was it moved?). Retrying…`); return; }
+    if (f.size === w.size && f.lastModified === w.mod) return;
+    w.size = f.size; w.mod = f.lastModified;
+    const p = parseLiveCsv(await f.text()); if (watch.current !== w) return;
+    if (!p.rows.length && p.errors[0]?.startsWith("Missing")) { setCsvMsg(`${w.name}: ${p.errors[0]} The first line must be the header.`); return; }
+    const r = R.current, fresh = p.rows.filter((x) => !w.ids.has(x.tx.id)); if (!fresh.length) return;
+    let floor = Math.max(r.baselineEnd, r.queue.length ? r.queue[r.queue.length - 1].tx.t : 0), early = 0, added = 0;
+    for (const x of fresh) {
+      w.ids.add(x.tx.id);
+      if (x.tx.t < floor) { early++; continue; }
+      floor = x.tx.t; r.queue.push(x); r.labels.set(x.tx.id, x.label); r.times.set(x.tx.id, x.tx.t); added++;
+    }
+    w.rows += added;
+    const now = new Date().toLocaleTimeString();
+    setCsvMsg(`Watching ${w.name} · ${now}: ${added} new row${added === 1 ? "" : "s"} detected${early ? ` · ${early} skipped (timestamp earlier than ${utc(floor)}; add rows in time order${r.baselineEnd ? ", after the baseline" : ""})` : ""}${p.skipped ? ` · ${p.skipped} invalid row(s) in the file ignored` : ""} · ${w.rows} rows streamed so far.`);
+    if (added) setPhase((ph) => (ph === "idle" || ph === "done" ? "running" : ph));
+  }, []);
+  useEffect(() => { if (!watchName) return; void pollWatch(); const id = setInterval(() => void pollWatch(), 1000); return () => clearInterval(id); }, [watchName, pollWatch]);
+  const startWatch = async () => {
+    const pickFn = (window as unknown as { showOpenFilePicker?: (o: object) => Promise<FileSystemFileHandle[]> }).showOpenFilePicker;
+    if (!pickFn) { setCsvMsg("Watching a file needs Chrome or Edge on a desktop computer. In this browser, use Load CSV… after each save instead."); return; }
+    let handle: FileSystemFileHandle; try { [handle] = await pickFn({ types: [{ description: "CSV file", accept: { "text/csv": [".csv"] } }], multiple: false }); } catch { return; }   // cancelled
+    watch.current = { handle, name: handle.name, ids: new Set(), size: -1, mod: -1, rows: 0 };
+    setPaste(false); setCustom(null); prepare(mode); setPhase("running"); setWatching(handle.name);
+    setCsvMsg(`Watching ${handle.name}. Add rows to it and save: each new row is ingested within a second. Nothing is uploaded; the file is read in this browser.`);
+  };
+  const stopWatch = () => {
+    const w = watch.current; watch.current = null; setWatching(null);
+    const r = R.current, labelled = r.queue.slice(0, r.idx).some((x) => x.label !== "unlabelled");
+    setCsvMsg(w ? `Stopped watching ${w.name} after ${w.rows} rows.${w.rows && !labelled ? " The rows had no scenario_label column, so there is no ground-truth check; the alerts stay on screen." : ""}` : null);
+    if (!w?.rows) prepare(mode);
+    else { r.queue = r.queue.slice(0, r.idx); if (labelled) finish(); else setPhase("done"); }
   };
 
   const selC = useMemo(() => clusters.find((x) => x.id === selected) ?? null, [clusters, selected]);
@@ -203,7 +245,7 @@ export default function LiveView() {
           <div className="live-btns">
             <button className="btn btn-primary sm" onClick={phase === "running" ? toggle : play} disabled={phase === "loading" || !data}>{phase === "running" ? "❚❚ Pause" : phase === "paused" ? "▶ Resume" : phase === "done" ? "↻ Replay" : "▶ Start live feed"}</button>
             <button className="btn btn-ghost sm" onClick={() => prepare(mode)} disabled={phase === "loading" || !data}>Reset</button>
-            <button className="btn btn-ghost sm demo-btn" onClick={startDemo} disabled={phase === "loading" || !data || demo != null}>★ Guided demo</button>
+            <button className="btn btn-ghost sm demo-btn" onClick={startDemo} disabled={phase === "loading" || !data || demo != null || !!watchName}>★ Guided demo</button>
           </div>
           <div className="seg" role="radiogroup" aria-label="Playback speed">
             {SPEEDS.map((s) => (<button key={s} role="radio" aria-checked={speed === s} className={speed === s ? "on" : ""} onClick={() => setSpeed(s)}>{speed === s && <motion.span layoutId="live-speed" className="seg-pill" />}<span>{s}×</span></button>))}
@@ -212,11 +254,14 @@ export default function LiveView() {
         </div>
         <div className="live-prog" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Replay progress"><i style={{ width: `${progress * 100}%` }} /></div>
         <div className="live-ctl-foot mono">
-          <span>{phase === "loading" ? "loading demo dataset…" : loadErr ? <b className="bad">✗ {loadErr}</b> : <>{R.current.queue.length.toLocaleString()} transactions queued{mode === "inject" ? ` · ${data?.normal.length.toLocaleString()} baseline transactions already loaded as history` : ""}{custom ? ` · custom: ${custom.name}` : ""}</>}</span>
+          <span>{phase === "loading" ? "loading demo dataset…" : watchName ? <><i className="live-dot" /> watching <b>{watchName}</b> for new rows{mode === "inject" ? ` · ${data?.normal.length.toLocaleString()} baseline transactions loaded as history` : " · started from empty"}</> : loadErr ? <b className="bad">✗ {loadErr}</b> : <>{R.current.queue.length.toLocaleString()} transactions queued{mode === "inject" ? ` · ${data?.normal.length.toLocaleString()} baseline transactions already loaded as history` : ""}{custom ? ` · custom: ${custom.name}` : ""}</>}</span>
           <span className="live-csv">
+            {watchName ? <button className="btn btn-primary sm" onClick={stopWatch}>■ Stop watching</button> : <button className="btn btn-ghost sm watch-btn" onClick={startWatch} disabled={phase === "loading" || !data || demo != null} title="Pick a CSV on your computer; rows you add to it are detected live">◉ Watch a file…</button>}
+            {!watchName && <>
             <label className="btn btn-ghost sm">Load CSV…<input type="file" accept=".csv,text/csv" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) loadCsv(await f.text(), f.name); e.target.value = ""; }} /></label>
             <button className="btn btn-ghost sm" onClick={() => setPaste((p) => !p)}>{paste ? "Cancel" : "Paste CSV"}</button>
             {custom && <button className="btn btn-ghost sm" onClick={() => { setCustom(null); setCsvMsg(null); }}>Use demo data</button>}
+            </>}
           </span>
         </div>
         {paste && (<div className="live-paste"><textarea className="inp mono" rows={5} placeholder="transaction_id,source_account,destination_account,amount,currency,timestamp,channel&#10;TXN-X-0001,ACC000010,ACC009001,5000.00,INR,2026-12-10T10:00:00Z,upi_instant" value={pasteText} onChange={(e) => setPasteText(e.target.value)} /><button className="btn btn-primary sm" onClick={() => loadCsv(pasteText, "pasted CSV")}>Load pasted rows</button></div>)}
@@ -289,7 +334,7 @@ export default function LiveView() {
         <div className="card live-eval">
           <h2>How it decides · ground-truth check</h2>
           <p className="sub">The detector sees only <span className="mono">transaction_id, accounts, amount, time, channel</span>. The <span className="mono">scenario_label</span> column is read after the replay solely to score the result.</p>
-          {!ev ? <div className="live-empty mono">The evaluation appears when the replay finishes{phase === "running" || phase === "paused" ? ` (${Math.round(progress * 100)}% done)` : ""}.</div> : (<>
+          {!ev ? <div className="live-empty mono">{watchName ? "Watching a file: if your rows include a scenario_label column, a ground-truth check appears when you stop watching." : <>The evaluation appears when the replay finishes{phase === "running" || phase === "paused" ? ` (${Math.round(progress * 100)}% done)` : ""}.</>}</div> : (<>
             <div className="tbl-wrap"><table className="tbl mono"><thead><tr><th>Injected scenario</th><th>Result</th><th className="r">Evidence needed</th><th className="r">Alert after</th></tr></thead>
               <tbody>{ev.scenarios.map((s) => (<tr key={s.scenario}><td>{s.scenario.replaceAll("_", " ")}</td><td className={s.detected ? "ok" : "bad"}>{s.detected ? `detected · ${NAMES[s.pattern!]}` : "missed"}</td><td className="r">{s.detected ? `${s.txBeforeAlert}/${s.txs} transfers` : "—"}</td><td className="r">{s.lagMin == null ? "—" : s.lagMin < 90 ? `${s.lagMin.toFixed(0)} min` : `${(s.lagMin / 60).toFixed(1)} h`}</td></tr>))}</tbody></table></div>
             <div className={"live-fp mono " + (ev.falseAlerts.length ? "bad" : "ok")}>{ev.falseAlerts.length ? `⚠ ${ev.falseAlerts.length} alert(s) on normal activity: ${ev.falseAlerts.map((c) => c.hub).join(", ")}` : "✓ 0 alerts on normal activity, including payroll and merchant-settlement hubs"}</div>

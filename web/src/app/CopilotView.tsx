@@ -22,10 +22,10 @@ function Cited({ text }: { text: string }) {
 
 export default function CopilotView() {
   const { run, graph, graphInfo, graphState, restore, computedBy } = useRun();
-  const [ranOn, setRanOn] = useState<"backend" | "browser" | null>(null);
+  const [ranOn, setRanOn] = useState<"backend" | "browser" | null>(null), [ranMode, setRanMode] = useState<Mode>("clean");
   const [ft, setFt] = useState<FeatureTable | null>(null);
   const [sp, setSp] = useSearchParams();
-  const [question, setQuestion] = useState(QUESTIONS[0]), [mode, setMode] = useState<Mode>("hallucinate_once");
+  const [question, setQuestion] = useState(QUESTIONS[0]), [mode, setMode] = useState<Mode>("clean");
   const [trace, setTrace] = useState<TraceEvent[]>([]), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
   const [passages, setPassages] = useState<Retrieved[]>([]), [draft, setDraft] = useState<Claim[] | null>(null), [ver, setVer] = useState<Verification | null>(null), [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<RunResult | null>(null), [bundle, setBundle] = useState<EvidenceBundle | null>(null), [showJson, setShowJson] = useState<"bundle" | "audit" | null>(null);
@@ -44,7 +44,7 @@ export default function CopilotView() {
 
   async function go() {
     if (!graph || !ft || !graphInfo || !account) return;
-    setBusy(true); setErr(null); setTrace([]); setPassages([]); setDraft(null); setVer(null); setResult(null); setAttempt(0); setShowJson(null);
+    setBusy(true); setRanMode(mode); setErr(null); setTrace([]); setPassages([]); setDraft(null); setVer(null); setResult(null); setAttempt(0); setShowJson(null);
     try {
       const i = ft.ids.indexOf(account); if (i < 0) throw new Error("Account not found");
       if (computedBy === "backend") {
@@ -79,7 +79,7 @@ export default function CopilotView() {
   return (
     <div className="view">
       <div className="view-head"><div><div className="kicker">View 04 · investigation copilot</div><h1>Copilot</h1><p className="lead" style={{ fontSize: ".98rem" }}>A bounded seven-node workflow drafts a cautious report from a read-only evidence bundle, then code verifies every account, transaction, number and source before anything is shown.</p></div></div>
-      <div className="note-banner mono">Drafting here is template-based — no LLM is called in this preview. The verifier, retry and removal logic are the real mechanism the LLM-backed backend will use. Knowledge-base passages are verbatim excerpts from public FinCEN and UK FCA documents when the backend runs (FATF reports are not indexed yet) and paraphrased demo summaries in the browser fallback.</div>
+      <div className="note-banner mono">Who drafts: with the laptop backend up and <b>Clean draft</b> selected, a free-tier LLM (Groq → Workers AI → Gemini) writes the draft from the evidence bundle and the verifier checks every claim against it. The two error modes deliberately use the template drafter so you can watch the verifier catch planted mistakes. Without the backend, or for an uploaded CSV (never sent to an LLM unless the backend allows it), drafting is template-based in the browser. The line under the report says which drafter ran. Knowledge-base passages are verbatim excerpts from public FinCEN and UK FCA documents when the backend runs (FATF reports are not indexed yet) and paraphrased demo summaries in the browser fallback.</div>
 
       <div className="card cp-controls">
         <div className="cp-row">
@@ -126,7 +126,7 @@ export default function CopilotView() {
               </AnimatePresence>
             </div>
             {result && result.report.removed.length > 0 && <div className="removed"><div className="mono lbl">REMOVED — UNSUPPORTED AFTER {result.report.retries} RETRIES</div>{result.report.removed.map((c, i) => <div key={i} className="mono"><s>{c.text}</s></div>)}</div>}
-            {result && ranOn && <div className="engine-note mono" role="status">● Workflow executed on the {ranOn === "backend" ? `backend (evidence, retrieval, verifier, audit saved server-side) · retrieval: ${(result.passages[0] as { method?: string } | undefined)?.method ?? "keyword"} · drafter: ${(() => { const d = (result.report as { drafter?: { kind?: string; provider?: string; model?: string } }).drafter; return d?.kind === "llm" ? `${d.provider}/${d.model} (verified)` : "template"; })()}` : "browser engine"}</div>}
+            {result && ranOn && <div className="engine-note mono" role="status">● Workflow executed on the {ranOn === "backend" ? `backend (evidence, retrieval, verifier, audit saved server-side) · retrieval: ${(result.passages[0] as { method?: string } | undefined)?.method ?? "keyword"} · drafter: ${(() => { const d = (result.report as { drafter?: { kind?: string; provider?: string; model?: string } }).drafter; return d?.kind === "llm" ? `${d.provider}/${d.model} (verified)` : ranMode !== "clean" ? "template (error-injection mode)" : `template${(d as { llm_error?: string } | undefined)?.llm_error ? ` (LLM unavailable: ${String((d as { llm_error?: string }).llm_error).slice(0, 80)})` : " (LLM not used for this dataset)"}`; })()}` : "browser engine"}</div>}
             {result && <div className="disc mono">{DISCLAIMER}</div>}
           </div>
 

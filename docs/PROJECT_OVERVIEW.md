@@ -195,6 +195,7 @@ cd web && npx tsc -b && npx tsx scripts/test_live.mts && npx tsx scripts/test_ag
 | `DATASETS.md` | every dataset, source link, licence and how it was used |
 | `JUDGES_GUIDE.md` | 5-minute demo script, what is real vs simulated, likely questions |
 | `LIVE.md` | LIVE detector, red-team, case agent in depth |
+| `LIVE_FILE_DEMO.md` | Demo script: add rows to a CSV on your computer and watch LIVE detect them |
 | `EVALUATION.md`, `IBM_EVAL.md` | full benchmark tables |
 | `KB_SOURCES.md`, `LLM_SETUP.md` | retrieval sources and LLM configuration |
 | `RUN_AFTER_REBOOT.md` | operations runbook |

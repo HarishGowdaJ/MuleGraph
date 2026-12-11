@@ -94,3 +94,22 @@ Rebuild: save the files into `backend/kb_sources/raw/` and run `python -I script
 - Uploaded CSVs may be real data, so they are **never sent to an external LLM** unless `MULEHUNTER_LLM_ALLOW_UPLOADS=true`.
 - The case-agent LLM planner receives no account IDs, amounts or transactions.
 - Third-party data (IBM, regulator PDFs) and runtime data (`backend/data/`) are git-ignored.
+
+## Logos on the landing page (not data)
+
+The hero shows bank and card-network marks (SBI, ICICI, HDFC, Axis, PNB, Bank of Baroda, HSBC, Citi, JPMorgan Chase,
+Bank of America, Standard Chartered, Visa, Mastercard, RuPay, American Express, UPI) taken from Wikimedia Commons.
+They illustrate the payment rails the synthetic scenarios model; no bank or network supplied data, and there is no
+affiliation or endorsement. Per-file sources and licences (public domain, or CC BY-SA 4.0 with attribution for
+RuPay and Bank of Baroda) are listed in [`web/public/logos/CREDITS.md`](../web/public/logos/CREDITS.md).
+
+The floating ₹500 note in the section backdrop (`web/public/img/note500.webp`) is a specimen-style image (serial
+000000) supplied by the project team, shown small, semi-transparent and animated as decoration. The coins, wallets,
+cards and BTC tokens are original SVG artwork in `web/src/components/moneyFlow.ts`.
+
+## Extra feed files (`dataset/new_*.csv`)
+`new_normal_transactions.csv` (755 rows, 2026-12-10 07:00 → 2026-12-11 07:00) and `new_mule_transactions.csv` (39 rows, from
+2026-12-11 08:00: funnel, layering chain, split & reconverge, cyclic wash and a slow funnel spread over a day) continue the demo
+history, for example for the LIVE "Watch a file" demo (`docs/LIVE_FILE_DEMO.md`). Synthetic and seeded; regenerate and check with
+`cd web && npx tsx scripts/make_feed_csvs.mts`, which requires 0 alerts on the normal file and all 5 scenarios detected with
+0 false alerts. The normal file includes benign look-alikes (rent collected by a landlord, friends repaying a dinner bill, equal top-ups).
