@@ -76,10 +76,39 @@ def _ts(base: datetime, minutes: int) -> str:
     return (base + timedelta(minutes=minutes)).isoformat().replace("+00:00", "Z")
 
 
-def simulate_three_banks(seed: int = 42) -> dict[str, BankEnclave]:
+def _resolve_node(node: str) -> tuple[str, str, str | None]:
+    """Map shorthand node (A, B, C, D, ...) to (bank_id, account_id, synthetic_pan_or_None)."""
+    key = node.strip().upper()
+    presets: dict[str, tuple[str, str, str | None]] = {
+        "A": ("BANK_A", "A-UPI-101", SHARED_SYNTHETIC_PANS[0]),
+        "BANK_A": ("BANK_A", "A-UPI-101", SHARED_SYNTHETIC_PANS[0]),
+        "B": ("BANK_B", "B-SAV-201", SHARED_SYNTHETIC_PANS[0]),
+        "BANK_B": ("BANK_B", "B-SAV-201", SHARED_SYNTHETIC_PANS[0]),
+        "C": ("BANK_C", "C-IMP-302", SHARED_SYNTHETIC_PANS[1]),
+        "BANK_C": ("BANK_C", "C-IMP-302", SHARED_SYNTHETIC_PANS[1]),
+        "D": ("BANK_C", "D-WAL-404", SHARED_SYNTHETIC_PANS[2]),
+        "BANK_D": ("BANK_C", "D-WAL-404", SHARED_SYNTHETIC_PANS[2]),
+    }
+    if key in presets:
+        return presets[key]
+    if key.startswith("A"):
+        return ("BANK_A", f"A-NODE-{key}", SHARED_SYNTHETIC_PANS[0])
+    if key.startswith("B"):
+        return ("BANK_B", f"B-NODE-{key}", SHARED_SYNTHETIC_PANS[1])
+    return ("BANK_C", f"{key}-EXT-404", None)
+
+
+def simulate_three_banks(
+    seed: int = 42,
+    custom_hops: list[dict[str, Any]] | None = None,
+    bank_upi_ids: dict[str, str] | None = None,
+) -> dict[str, BankEnclave]:
     """Generate three independent synthetic bank enclaves with planted multi-channel mule rings."""
     rng = random.Random(seed)
     base_time = datetime(2026, 12, 10, 8, 0, 0, tzinfo=timezone.utc)
+    upi_a = (bank_upi_ids or {}).get("BANK_A")
+    upi_b = (bank_upi_ids or {}).get("BANK_B")
+    upi_c = (bank_upi_ids or {}).get("BANK_C")
 
     # ------------------------------------------------------------------
     # BANK A — UPI Specialist Bank
@@ -106,7 +135,7 @@ def simulate_three_banks(seed: int = 42) -> dict[str, BankEnclave]:
                 destination_account="A-UPI-101",
                 amount_inr=round(amt + rng.uniform(-150, 150), 2),
                 timestamp=_ts(base_time, 10 + idx * 3),
-                channel_ref=f"upi://pay/vpa{idx + 1}@banka",
+                channel_ref=f"upi://pay/{upi_a}" if upi_a else f"upi://pay/vpa{idx + 1}@banka",
                 local_flag="RAPID_FAN_IN" if idx >= 3 else None,
             )
         )
@@ -198,7 +227,7 @@ def simulate_three_banks(seed: int = 42) -> dict[str, BankEnclave]:
                 destination_account=f"ATM-TERM-MUM-{14 + (idx % 2)}",
                 amount_inr=amt,
                 timestamp=_ts(base_time, 48 + idx * 5),
-                channel_ref=f"ATM-MUM-0{idx + 1}",
+                channel_ref=f"ATM-MUM-0{idx + 1}|upi:{upi_b}" if upi_b else f"ATM-MUM-0{idx + 1}",
                 local_flag="RAPID_ATM_SPLITTING",
             )
         )
@@ -273,7 +302,7 @@ def simulate_three_banks(seed: int = 42) -> dict[str, BankEnclave]:
                 amount_inr=amt,
                 timestamp=_ts(base_time, mins),
                 counterparty_bank="BANK_B" if tx_id.endswith("901") else None,
-                channel_ref=f"IMPS-RRN-{tx_id[-3:]}",
+                channel_ref=f"IMPS-RRN-{tx_id[-3:]}|upi:{upi_c}" if upi_c else f"IMPS-RRN-{tx_id[-3:]}",
                 local_flag=flag,
             )
         )
@@ -318,6 +347,40 @@ def simulate_three_banks(seed: int = 42) -> dict[str, BankEnclave]:
                 channel_ref=f"{ch}-REF-{500 + idx}",
             )
         )
+
+    # Optional interactive custom transaction chain selected via CLI / API (e.g. A -> B -> C -> D)
+    if custom_hops:
+        bank_pans = {"BANK_A": bank_a_pans, "BANK_B": bank_b_pans, "BANK_C": bank_c_pans}
+        bank_txs = {"BANK_A": tx_a, "BANK_B": tx_b, "BANK_C": tx_c}
+        for idx, hop in enumerate(custom_hops, start=1):
+            src_bank, src_acct, src_pan = _resolve_node(str(hop["from_node"]))
+            dst_bank, dst_acct, dst_pan = _resolve_node(str(hop["to_node"]))
+            channel = str(hop["channel"]).strip().upper()
+            if channel == "CASH":
+                channel = "CASH_DEPOSIT"
+            amt = float(hop.get("amount_inr", 25000.0))
+
+            if src_pan and src_acct not in bank_pans[src_bank].get(src_pan, []):
+                bank_pans[src_bank].setdefault(src_pan, []).append(src_acct)
+            if dst_pan and dst_acct not in bank_pans[dst_bank].get(dst_pan, []):
+                bank_pans[dst_bank].setdefault(dst_pan, []).append(dst_acct)
+
+            direction = "WITHDRAWAL" if channel == "ATM" else ("DEPOSIT" if channel == "CASH_DEPOSIT" else "OUTGOING")
+            bank_txs[src_bank].append(
+                BankTransaction(
+                    tx_id=f"TX-CLI-{idx:03d}",
+                    bank_id=src_bank,
+                    channel=channel,
+                    direction=direction,
+                    source_account=src_acct,
+                    destination_account=dst_acct,
+                    amount_inr=round(amt, 2),
+                    timestamp=_ts(base_time, 130 + idx * 4),
+                    counterparty_bank=dst_bank if dst_bank != src_bank else None,
+                    channel_ref=f"CLI-{channel}-{idx:03d}",
+                    local_flag="CLI_CUSTOM_CHAIN",
+                )
+            )
 
     return {
         "BANK_A": BankEnclave("BANK_A", "Bank A", ["UPI"], bank_a_pans, tx_a),

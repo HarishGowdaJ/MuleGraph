@@ -221,6 +221,17 @@ def investigate(alert_id: str, body: InvestigateBody, db: Session = Depends(get_
     db.add(AuditLog(run_id=run.id, alert_id=alert_id, kind="investigation", dataset_sha256=run.sha256, model_version=alert.model_version,
                     payload={"report": res["report"], "audit": res["audit"]}))
     db.commit()
+    try:
+        from ..audit_ledger.service import get_audit_ledger_service
+        get_audit_ledger_service().record_event(
+            db,
+            case_id=alert_id,
+            event_type="INVESTIGATION_REPORT_GENERATED",
+            actor="investigate_workflow",
+            payload={"run_id": run.id, "alert_id": alert_id, "dataset_sha256": run.sha256, "model_version": alert.model_version},
+        )
+    except Exception:
+        pass
     return {"evidence": bundle, **res}
 
 
@@ -230,6 +241,12 @@ app.include_router(_live_cases, dependencies=[Depends(require_token)])
 from ..cross_bank_intelligence.router import router as _cross_bank  # noqa: E402
 app.include_router(_cross_bank, prefix="/api/v1/cross-bank", tags=["cross-bank"], dependencies=[Depends(require_token)])
 app.include_router(_cross_bank, prefix="/api/cross-bank", tags=["cross-bank"], dependencies=[Depends(require_token)], include_in_schema=False)
+
+from ..privacy_consortium.router import router as _consortium  # noqa: E402
+app.include_router(_consortium, dependencies=[Depends(require_token)])
+
+from ..audit_ledger.router import router as _audit_ledger  # noqa: E402
+app.include_router(_audit_ledger, dependencies=[Depends(require_token)])
 
 
 @app.post("/api/v1/agent/plan", dependencies=[Depends(require_token)])

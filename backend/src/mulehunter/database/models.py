@@ -84,3 +84,22 @@ class LiveCase(Base):
     case_json: Mapped[dict] = mapped_column(JSON)
     history: Mapped[list] = mapped_column(JSON, default=list)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+
+class RegulatoryAuditEvent(Base):
+    """Tamper-evident regulatory audit event (Ed25519 signed; Merkle-batched to external anchor store)."""
+    __tablename__ = "regulatory_audit_events"
+    event_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    sequence_no: Mapped[int] = mapped_column(Integer, index=True, unique=True)
+    case_id: Mapped[str] = mapped_column(String(64), index=True)
+    event_type: Mapped[str] = mapped_column(String(48), index=True)
+    actor: Mapped[str] = mapped_column(String(64))
+    timestamp: Mapped[str] = mapped_column(String(40))
+    schema_version: Mapped[str] = mapped_column(String(12), default="1.0")
+    payload: Mapped[dict] = mapped_column(JSON)
+    payload_hash: Mapped[str] = mapped_column(String(64))
+    prev_event_hash: Mapped[str] = mapped_column(String(64))
+    event_hash: Mapped[str] = mapped_column(String(64), index=True)
+    key_id: Mapped[str] = mapped_column(String(40))
+    signature_hex: Mapped[str] = mapped_column(Text)
+    batch_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)

@@ -18,6 +18,13 @@ from .service import get_cross_bank_service
 router = APIRouter()
 
 
+class CustomHopBody(BaseModel):
+    from_node: str = Field(..., min_length=1, max_length=24)
+    to_node: str = Field(..., min_length=1, max_length=24)
+    channel: str = Field(..., min_length=2, max_length=20)
+    amount_inr: float = Field(25000.0, gt=0, le=10_000_000)
+
+
 class RunInvestigationBody(BaseModel):
     seed: int = Field(42, ge=0, le=1_000_000)
     auto_approve: bool = True
@@ -25,6 +32,8 @@ class RunInvestigationBody(BaseModel):
     payment_weight: float = Field(0.30, ge=0.0, le=1.0)
     withdrawal_weight: float = Field(0.30, ge=0.0, le=1.0)
     graph_weight: float = Field(0.40, ge=0.0, le=1.0)
+    custom_hops: list[CustomHopBody] | None = None
+    auth_decision: str | None = Field(None, pattern="^(approve|reject|pending)$")
 
 
 class AuthRequestBody(BaseModel):
@@ -47,7 +56,15 @@ def run_investigation(body: RunInvestigationBody | None = None) -> dict:
     b = body or RunInvestigationBody()
     svc = get_cross_bank_service()
     weights = RiskWeights(b.payment_weight, b.withdrawal_weight, b.graph_weight)
-    return svc.run_investigation(seed=b.seed, auto_approve=b.auto_approve, weights=weights, use_llm=b.use_llm)
+    hops = [h.model_dump() for h in b.custom_hops] if b.custom_hops else None
+    return svc.run_investigation(
+        seed=b.seed,
+        auto_approve=b.auto_approve,
+        weights=weights,
+        use_llm=b.use_llm,
+        custom_hops=hops,
+        auth_decision=b.auth_decision,
+    )
 
 
 @router.get("/run-stream")

@@ -11,7 +11,7 @@ from mulehunter.api.app import app
 from mulehunter.config import get_settings
 from mulehunter.cross_bank_intelligence.bank_simulator import SHARED_SYNTHETIC_PANS, simulate_three_banks
 from mulehunter.cross_bank_intelligence.blockchain_engine import LocalHashChainLedger
-from mulehunter.cross_bank_intelligence.demo_runner import run_terminal_demo
+from mulehunter.cross_bank_intelligence.demo_runner import prompt_bank_upi_ids, run_terminal_demo, validate_upi_id
 from mulehunter.cross_bank_intelligence.models import RiskWeights
 from mulehunter.cross_bank_intelligence.multi_channel_detector import detect_multi_channel_patterns
 from mulehunter.cross_bank_intelligence.oprf_engine import DHOPRFParty
@@ -189,8 +189,23 @@ def test_api_endpoints_and_terminal_shared_engine(isolated_env: Path):
     assert stream_resp.status_code == 200
     assert "event: phase" in stream_resp.text and "event: complete" in stream_resp.text
 
-    # Terminal runner runs the exact same shared engine
-    cli_state = run_terminal_demo(seed=42, delay=0.0, use_llm=False)
+    # Terminal runner prompts/validates UPI IDs and runs the exact same shared engine
+    assert validate_upi_id("") is None
+    assert validate_upi_id("not-a-upi") is None
+    assert validate_upi_id("user a@okaxis") is None
+    assert validate_upi_id("userA@okaxis") == "userA@okaxis"
+
+    answers = iter(["", "bad_upi", "alice@okaxis", "bob@ybl", "carol@oksbi"])
+    collected = prompt_bank_upi_ids(input_fn=lambda _p: next(answers))
+    assert collected == {"BANK_A": "alice@okaxis", "BANK_B": "bob@ybl", "BANK_C": "carol@oksbi"}
+
+    enclaves_with_upi = simulate_three_banks(seed=42, bank_upi_ids=collected)
+    assert any("alice@okaxis" in t.channel_ref for t in enclaves_with_upi["BANK_A"].get_sanitized_transactions())
+    assert any("bob@ybl" in t.channel_ref for t in enclaves_with_upi["BANK_B"].get_sanitized_transactions())
+    assert any("carol@oksbi" in t.channel_ref for t in enclaves_with_upi["BANK_C"].get_sanitized_transactions())
+
+    cli_state = run_terminal_demo(seed=42, delay=0.0, use_llm=False, bank_upi_ids=collected)
+    assert cli_state["bank_upi_ids"] == collected
     assert cli_state["overview"]["transactions_analysed"] == payload["overview"]["transactions_analysed"]
     assert Path(cli_state["report"]["saved_files"]["json"]).exists()
     assert Path(cli_state["report"]["saved_files"]["markdown"]).exists()

@@ -497,6 +497,61 @@ def detect_multi_channel_patterns(
             ),
         )
 
+    # 5. Custom CLI / API user-selected transaction chain (if injected)
+    cli_txs = sorted([t for t in transactions if t.local_flag == "CLI_CUSTOM_CHAIN"], key=lambda t: t.timestamp)
+    primary_seq = "UPI → ATM → CASH DEPOSIT → IMPS → WALLET"
+    if cli_txs:
+        for t in cli_txs:
+            flagged_tx_ids.add(t.tx_id)
+        cli_channels = [t.channel for t in cli_txs]
+        cli_seq_label = " → ".join(cli_channels)
+        primary_seq = cli_seq_label
+        cli_hops = [
+            SequenceHop(
+                step=i + 1,
+                bank_id=t.bank_id,
+                channel=t.channel,
+                relation_type="OBSERVED",
+                source=t.source_account,
+                target=t.destination_account,
+                amount_inr=t.amount_inr,
+                timestamp=t.timestamp,
+                tx_id=t.tx_id,
+                evidence_note=f"CLI-selected {t.channel} transfer ({t.source_account} → {t.destination_account})",
+            )
+            for i, t in enumerate(cli_txs)
+        ]
+        patterns.insert(
+            0,
+            DetectedPattern(
+                pattern_id="PAT-CLI-001",
+                pattern_type="CLI_SELECTED_CROSS_BANK_CHAIN",
+                title="Terminal-Selected Cross-Bank Transaction Chain",
+                severity="HIGH",
+                pseudo_ids=sorted(
+                    {
+                        p
+                        for t in cli_txs
+                        for p in (
+                            account_to_pseudo.get(t.source_account, [])
+                            + account_to_pseudo.get(t.destination_account, [])
+                        )
+                    }
+                ),
+                banks_involved=sorted({t.bank_id for t in cli_txs}),
+                channels_involved=list(dict.fromkeys(cli_channels)),
+                sequence_label=cli_seq_label,
+                observed_count=len(cli_hops),
+                inferred_count=0,
+                total_amount_inr=round(sum(t.amount_inr for t in cli_txs), 2),
+                summary=(
+                    f"Executed {len(cli_hops)} interactive cross-bank hops across {cli_seq_label} "
+                    f"totaling ₹{sum(t.amount_inr for t in cli_txs):,.0f}."
+                ),
+                hops=cli_hops,
+            ),
+        )
+
     channel_summary = {
         ch: {
             "total_tx": len(txs),
@@ -509,7 +564,7 @@ def detect_multi_channel_patterns(
     return {
         "patterns": [p.to_dict() for p in patterns],
         "pattern_count": len(patterns),
-        "primary_sequence": "UPI → ATM → CASH DEPOSIT → IMPS → WALLET",
+        "primary_sequence": primary_seq,
         "flagged_tx_ids": sorted(flagged_tx_ids),
         "observed_links_count": sum(p.observed_count for p in patterns),
         "inferred_links_count": sum(p.inferred_count for p in patterns),

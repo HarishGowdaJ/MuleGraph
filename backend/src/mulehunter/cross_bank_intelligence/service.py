@@ -36,13 +36,17 @@ class CrossBankService:
         self.base_dir = base_dir or (get_settings().data_dir / "cross_bank")
         self.base_dir.mkdir(parents=True, exist_ok=True)
         self.state_path = self.base_dir / "latest_state.json"
+        self.ledger_path = self.base_dir / "ledger.json"
         self.reports_dir = self.base_dir / "reports"
-        self.auth = AuthorizationManager(ledger_path=self.base_dir / "ledger.json")
+        self.auth = AuthorizationManager(ledger_path=self.ledger_path)
+        self._state_mtime: float = 0.0
+        self._ledger_mtime: float = self.ledger_path.stat().st_mtime if self.ledger_path.exists() else 0.0
         self._state: dict[str, Any] | None = self._load_state()
 
     def _load_state(self) -> dict[str, Any] | None:
         if self.state_path.exists():
             try:
+                self._state_mtime = self.state_path.stat().st_mtime
                 return json.loads(self.state_path.read_text(encoding="utf-8"))
             except Exception:
                 return None
@@ -51,11 +55,28 @@ class CrossBankService:
     def _save_state(self, state: dict[str, Any]) -> None:
         self._state = state
         self.state_path.write_text(json.dumps(state, indent=2), encoding="utf-8")
+        self._state_mtime = self.state_path.stat().st_mtime
+        if self.ledger_path.exists():
+            self._ledger_mtime = self.ledger_path.stat().st_mtime
+
+    def _sync_from_disk(self) -> None:
+        """Reload state/ledger if another process (e.g. CLI demo_runner) updated disk files."""
+        if self.ledger_path.exists():
+            lm = self.ledger_path.stat().st_mtime
+            if lm != self._ledger_mtime:
+                self.auth = AuthorizationManager(ledger_path=self.ledger_path)
+                self._ledger_mtime = lm
+        if self.state_path.exists():
+            sm = self.state_path.stat().st_mtime
+            if sm != self._state_mtime:
+                self._state = self._load_state()
 
     def has_run(self) -> bool:
+        self._sync_from_disk()
         return self._state is not None
 
     def get_state(self) -> dict[str, Any]:
+        self._sync_from_disk()
         if self._state is None:
             audit = self.auth.audit_snapshot()
             return {
@@ -94,14 +115,18 @@ class CrossBankService:
         auto_approve: bool = True,
         weights: RiskWeights | None = None,
         use_llm: bool = True,
+        custom_hops: list[dict[str, Any]] | None = None,
+        auth_decision: str | None = None,
+        bank_upi_ids: dict[str, str] | None = None,
     ) -> Iterator[tuple[PhaseEvent, dict[str, Any] | None]]:
         """Execute all 8 phases in order, yielding real PhaseEvent updates after each step."""
         case_id = f"CBK-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
         phases: list[dict[str, Any]] = []
+        decision = (auth_decision or ("approve" if auto_approve else "pending")).lower()
 
         # PHASE 1 — Bank Initialization
         t0 = time.perf_counter()
-        enclaves = simulate_three_banks(seed=seed)
+        enclaves = simulate_three_banks(seed=seed, custom_hops=custom_hops, bank_upi_ids=bank_upi_ids)
         ev1 = PhaseEvent(
             phase=1,
             key="bank_initialization",
@@ -237,12 +262,19 @@ class CrossBankService:
                 "graph_metrics": graph_report["metrics"],
             },
         )
-        if auto_approve:
+        if decision == "approve":
             req = self.auth.approve_request(
                 request_id=req["request_id"],
                 approver_bank="BANK_B",
                 actor="bank_b_compliance_node",
                 notes="Approved scoped metadata correlation under cross-bank AML SOP.",
+            )
+        elif decision == "reject":
+            req = self.auth.reject_request(
+                request_id=req["request_id"],
+                rejecter_bank="BANK_B",
+                actor="bank_b_compliance_node",
+                reason="Rejected during interactive compliance review.",
             )
         verify_res = self.auth.ledger.verifyAuditRecord(req["tx_hash"])
         audit_snapshot = self.auth.audit_snapshot()
@@ -307,6 +339,8 @@ class CrossBankService:
             "has_run": True,
             "case_id": case_id,
             "seed": seed,
+            "custom_hops": custom_hops or [],
+            "bank_upi_ids": bank_upi_ids or {},
             "executed_at": _utc_now(),
             "overview": {
                 "has_run": True,
@@ -343,6 +377,9 @@ class CrossBankService:
         auto_approve: bool = True,
         weights: RiskWeights | None = None,
         use_llm: bool = True,
+        custom_hops: list[dict[str, Any]] | None = None,
+        auth_decision: str | None = None,
+        bank_upi_ids: dict[str, str] | None = None,
     ) -> dict[str, Any]:
         """Run all 8 phases synchronously and return the complete persisted state."""
         final_state: dict[str, Any] | None = None
@@ -351,6 +388,9 @@ class CrossBankService:
             auto_approve=auto_approve,
             weights=weights,
             use_llm=use_llm,
+            custom_hops=custom_hops,
+            auth_decision=auth_decision,
+            bank_upi_ids=bank_upi_ids,
         ):
             if state is not None:
                 final_state = state

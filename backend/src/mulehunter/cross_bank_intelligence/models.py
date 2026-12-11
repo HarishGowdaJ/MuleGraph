@@ -29,6 +29,19 @@ class RiskWeights:
 
 
 @dataclass
+class CustomHop:
+    """User-selected transaction hop from the interactive CLI or API."""
+
+    from_node: str
+    to_node: str
+    channel: str
+    amount_inr: float = 25000.0
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
 class BankTransaction:
     """Single synthetic transaction inside an isolated bank enclave (no raw PAN)."""
 
