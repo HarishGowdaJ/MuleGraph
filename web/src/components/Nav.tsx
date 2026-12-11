@@ -1,3 +1,4 @@
+import ThemeToggle from "./ThemeToggle";
 import { Logo } from "./Logo";
 import { Link } from "react-router-dom";
 import { motion, useMotionValueEvent, useScroll } from "motion/react";
@@ -30,6 +31,7 @@ export default function Nav() {
         ))}
       </div>
       <div className="nav-cta">
+        <ThemeToggle />
         <span className="pill-status"><span className="dot" />HUMAN-IN-THE-LOOP</span>
         <Link to="/app/dataset" className="btn btn-primary" style={{ padding: "8px 15px", fontSize: ".8rem" }}>Open the app →</Link>
       </div>

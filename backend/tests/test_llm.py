@@ -14,7 +14,8 @@ GOOD = {"claims": [
 
 
 def settings(**kw):
-    return Settings(groq_api_key="g", google_api_key="k", cf_account_id="a", cf_api_token="t", **kw)
+    # _env_file=None: never pick up a developer's real keys from backend/.env (CI has none, so tests must not depend on it)
+    return Settings(_env_file=None, groq_api_key="g", google_api_key="k", cf_account_id="a", cf_api_token="t", **kw)
 
 
 def transport(handler):

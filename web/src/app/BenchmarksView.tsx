@@ -80,7 +80,7 @@ function Reliability({ m }: { m: ModelResult }) {
   const x = (v: number) => 30 + v * 220, y = (v: number) => 200 - v * 180;
   return (
     <svg viewBox="0 0 280 230" className="pr-svg" role="img" aria-label="Reliability diagram">
-      <rect x="30" y="20" width="220" height="180" fill="rgba(2,6,14,.5)" stroke="rgba(148,163,184,.2)" /><line x1={x(0)} y1={y(0)} x2={x(1)} y2={y(1)} stroke="#64748b" strokeDasharray="4 4" />
+      <rect className="rel-bg" x="30" y="20" width="220" height="180" fill="rgba(2,6,14,.5)" stroke="rgba(148,163,184,.2)" /><line x1={x(0)} y1={y(0)} x2={x(1)} y2={y(1)} stroke="#64748b" strokeDasharray="4 4" />
       {m.reliability.filter((b) => b.n > 0).map((b, i) => <motion.circle key={m.id + i} cx={x(b.conf)} initial={{ cy: y(0), r: 0 }} animate={{ cy: y(b.acc), r: 3 + Math.min(7, Math.log10(1 + b.n) * 2) }} transition={{ delay: i * 0.05, type: "spring", stiffness: 160, damping: 16 }} fill={COL[m.id]} fillOpacity=".8"><title>{`mean score ${b.conf.toFixed(2)} · observed ${b.acc.toFixed(2)} · n=${b.n}`}</title></motion.circle>)}
       <text x="140" y="222" textAnchor="middle" className="tl-l">mean predicted score</text><text x="10" y="110" className="tl-l" transform="rotate(-90 10 110)">observed rate</text>
     </svg>

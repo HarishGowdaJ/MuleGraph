@@ -1,4 +1,5 @@
 import { Logo } from "../components/Logo";
+import ThemeToggle from "../components/ThemeToggle";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { Link, NavLink, useLocation, useOutlet } from "react-router-dom";
@@ -34,7 +35,7 @@ export default function Shell() {
       <div className="main">
         <header className="topbar">
           <div className="mono crumb">workspace / <b>{VIEWS.find(([t]) => loc.pathname.endsWith(t))?.[1] ?? "app"}</b></div>
-          <div className="run-chip mono">{run ? <><i className="live-dot" />{run.runId}<span>sha256:{run.sha256.slice(0, 10)}…</span></> : <span style={{ color: "var(--text-3)" }}>no dataset loaded</span>}</div>
+          <div className="topbar-r"><ThemeToggle /><div className="run-chip mono">{run ? <><i className="live-dot" />{run.runId}<span>sha256:{run.sha256.slice(0, 10)}…</span></> : <span style={{ color: "var(--text-3)" }}>no dataset loaded</span>}</div></div>
         </header>
         <AnimatePresence mode="wait">
           <motion.main id="main" tabIndex={-1} key={loc.pathname} className="page" initial={{ opacity: 0, y: 18, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -10, filter: "blur(4px)" }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>

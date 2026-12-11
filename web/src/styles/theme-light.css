@@ -1,0 +1,110 @@
+/* Light mode: fintech glassmorphism. Translucent frosted-white panels and pill-shaped controls over a soft icy-blue /
+   periwinkle mesh, deep midnight-navy text and electric cyan-blue accents. Dark mode (the default) is untouched;
+   everything here is scoped to html[data-theme="light"]. The mechanical colour mapping of the dark stylesheets lives in
+   theme-light.generated.css (scripts/make_light_theme.py); this file is the hand-tuned layer on top. */
+
+html[data-theme="light"]{
+  color-scheme:light;
+  --bg-0:#e3eeff;--bg-1:#f4f8ff;--bg-2:#e9f1ff;
+  --glass:rgba(255,255,255,.65);--border:rgba(15,23,66,.10);--border-bright:rgba(29,155,240,.45);
+  --text-1:#0f1742;--text-2:#4a5578;--text-3:#68739a;
+  --cyan:#1d9bf0;--cyan-2:#00b4d8;--crimson:#e11d48;--amber:#c2710c;--emerald:#0f9f74;--violet:#6d5ce8;
+  --ice:#7cc8ff;--lavender:#a9b8ff;--mint:#10b981;
+  --panel:rgba(255,255,255,.65);
+  --panel-border:rgba(255,255,255,.85);
+  --panel-shadow:0 30px 80px rgba(20,45,110,.12),0 6px 18px rgba(20,45,110,.06),inset 0 1px 0 rgba(255,255,255,.95);
+  --glass-card:rgba(255,255,255,.85);
+  --glass-shadow:0 12px 32px rgba(20,45,110,.06),inset 0 1px 0 rgba(255,255,255,.95);
+  background:#e3eeff;
+}
+
+/* ---- atmosphere: icy-blue / periwinkle mesh ---- */
+html[data-theme="light"] body{color:var(--text-1);background:
+  radial-gradient(900px 640px at 6% -4%,rgba(194,217,255,.95),transparent 62%),
+  radial-gradient(800px 560px at 96% 8%,rgba(214,206,255,.70),transparent 60%),
+  radial-gradient(1000px 700px at 70% 104%,rgba(194,217,255,.90),transparent 62%),
+  radial-gradient(700px 520px at 10% 96%,rgba(205,240,255,.75),transparent 60%),
+  linear-gradient(160deg,#d8e8ff 0%,#e4efff 45%,#ebf4ff 100%) fixed}
+html[data-theme="light"] body::before{background-image:radial-gradient(rgba(15,23,66,.06) 1px,transparent 1px);background-size:28px 28px;opacity:.5}
+html[data-theme="light"] ::selection{background:rgba(29,155,240,.22)}
+html[data-theme="light"] #glow{background:radial-gradient(circle,rgba(255,255,255,.45),transparent 65%)}
+html[data-theme="light"] #progress{background:linear-gradient(90deg,#1ad1ff,#2563eb);box-shadow:0 0 10px rgba(29,155,240,.45)}
+
+/* ---- the primary glass container ---- */
+/* landing: page content sits in one large rounded frosted panel. overflow:clip (not hidden) keeps position:sticky working */
+html[data-theme="light"] #root > main#main{position:relative;z-index:2;width:min(1480px,92vw);margin:84px auto 48px;border-radius:32px;
+  background:var(--panel);border:1.5px solid var(--panel-border);box-shadow:var(--panel-shadow);overflow:clip;isolation:isolate}
+html[data-theme="light"] #root > main#main::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;border-radius:inherit;
+  background:linear-gradient(120deg,rgba(255,255,255,.6) 0%,transparent 26%,transparent 72%,rgba(255,255,255,.4) 100%)}
+html[data-theme="light"] #root > main#main::after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:30%;pointer-events:none;z-index:0;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-14deg);animation:mhSheen 14s ease-in-out infinite}
+@keyframes mhSheen{0%,60%{left:-40%}100%{left:130%}}
+/* app: the shell is the panel, with the mesh visible on all sides */
+html[data-theme="light"] .shell{margin:14px;min-height:calc(100vh - 28px);border-radius:32px;background:var(--panel);border:1.5px solid var(--panel-border);box-shadow:var(--panel-shadow);overflow:clip}
+html[data-theme="light"] .side{top:14px;height:calc(100vh - 28px);background:rgba(255,255,255,.45);border-right:1px solid rgba(15,23,66,.07)}
+html[data-theme="light"] .topbar{top:14px;background:rgba(255,255,255,.7);border-bottom:1px solid rgba(15,23,66,.07);backdrop-filter:blur(20px) saturate(1.3)}
+@media (max-width:900px){
+  html[data-theme="light"] #root > main#main{width:calc(100% - 20px);margin:76px auto 24px;border-radius:24px}
+  html[data-theme="light"] .shell{margin:8px;border-radius:22px;min-height:calc(100vh - 16px)}
+  html[data-theme="light"] .side{top:0;height:auto}
+  html[data-theme="light"] .topbar{top:0}
+}
+
+/* ---- typography ---- */
+html[data-theme="light"] h1,html[data-theme="light"] h2,html[data-theme="light"] h3,html[data-theme="light"] h4{color:#0f1742;letter-spacing:-.02em}
+html[data-theme="light"] .hero-title{letter-spacing:-.03em}
+html[data-theme="light"] .hero-sub,html[data-theme="light"] .lead{color:#4a5578}
+html[data-theme="light"] .kicker{color:#0b7fc4}html[data-theme="light"] .kicker::before{background:#0b7fc4}
+html[data-theme="light"] .gradient-text{background:linear-gradient(110deg,#1d9bf0 0%,#00b4d8 45%,#2563eb 100%);background-size:200% 200%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+html[data-theme="light"] .brand b{color:#1d9bf0}
+html[data-theme="light"] .hero-badge{background:rgba(255,255,255,.85);border-color:rgba(29,155,240,.3);color:#0b7fc4;box-shadow:0 6px 18px rgba(20,45,110,.06)}
+html[data-theme="light"] .live-dot{background:#10b981}
+
+/* ---- navigation ---- */
+html[data-theme="light"] .nav{background:rgba(255,255,255,.7);border:1.5px solid rgba(255,255,255,.85);backdrop-filter:blur(20px) saturate(1.4);box-shadow:0 12px 32px rgba(20,45,110,.08),inset 0 1px 0 rgba(255,255,255,.95)}
+html[data-theme="light"] .nav-links a{color:#4a5578}
+html[data-theme="light"] .nav-links a:hover,html[data-theme="light"] .nav-links a.active{color:#1d4ed8}
+html[data-theme="light"] .nav-underline{background:#dce8ff;box-shadow:none}
+html[data-theme="light"] .pill-status{background:rgba(255,255,255,.85);border-color:rgba(16,185,129,.35);color:#0f7a5a}
+
+/* ---- buttons ---- */
+html[data-theme="light"] .btn{border-radius:999px}
+html[data-theme="light"] .btn-primary{background:linear-gradient(90deg,#1ad1ff,#2563eb);color:#fff;border-color:transparent;box-shadow:0 10px 26px rgba(37,99,235,.28),0 0 24px rgba(26,209,255,.22)}
+html[data-theme="light"] .btn-primary:hover{box-shadow:0 12px 34px rgba(37,99,235,.36),0 0 34px rgba(26,209,255,.35)}
+html[data-theme="light"] .btn-ghost{background:transparent;border:1px solid #1e2952;color:#0f1742}
+html[data-theme="light"] .btn-ghost:hover{background:rgba(255,255,255,.7);border-color:#1d4ed8;color:#1d4ed8}
+html[data-theme="light"] .btn-crimson{background:rgba(225,29,72,.08);border-color:rgba(225,29,72,.35);color:#be123c}
+html[data-theme="light"] .btn-crimson:hover{background:rgba(225,29,72,.16);color:#9f1239}
+html[data-theme="light"] .btn:disabled{opacity:.5}
+html[data-theme="light"] .theme-toggle{color:#0f1742;background:rgba(255,255,255,.85);border-color:rgba(30,41,82,.18)}
+
+/* ---- cards and surfaces ---- */
+html[data-theme="light"] .card,html[data-theme="light"] .kpi{background:var(--glass-card);border:1px solid rgba(255,255,255,.9);box-shadow:var(--glass-shadow);backdrop-filter:blur(20px) saturate(1.2)}
+html[data-theme="light"] .card:hover{border-color:rgba(29,155,240,.35)}
+html[data-theme="light"] .card::after{background:radial-gradient(400px circle at var(--mx,50%) var(--my,50%),rgba(29,155,240,.08),transparent 60%)}
+html[data-theme="light"] .tag{color:#4a5578;border-color:rgba(15,23,66,.10);background:rgba(255,255,255,.75)}
+html[data-theme="light"] .side-pill{background:#dce8ff;border-color:rgba(29,78,216,.18);box-shadow:none}
+html[data-theme="light"] .side-link.on{color:#1d4ed8}
+html[data-theme="light"] .side-link:hover{color:#0f1742}
+html[data-theme="light"] .run-chip{background:rgba(255,255,255,.8)}
+html[data-theme="light"] input,html[data-theme="light"] select,html[data-theme="light"] textarea{color:#0f1742}
+html[data-theme="light"] input::placeholder,html[data-theme="light"] textarea::placeholder{color:#7a86a6}
+
+/* ---- hero ---- */
+html[data-theme="light"] .hero-canvas-wrap{opacity:.5;mix-blend-mode:multiply;filter:invert(1) hue-rotate(180deg) saturate(1.3)}
+html[data-theme="light"] .hero-vignette{background:radial-gradient(circle at 65% 45%,transparent 30%,rgba(240,246,255,.5) 78%),linear-gradient(180deg,rgba(240,246,255,.15),transparent 30%,rgba(240,246,255,.85))}
+html[data-theme="light"] .hero-watermark{color:rgba(255,255,255,.45);-webkit-text-stroke:0;background:none;text-shadow:0 10px 40px rgba(20,45,110,.06)}
+html[data-theme="light"] .hero-orbit::before{background:radial-gradient(closest-side,rgba(29,155,240,.18),rgba(169,184,255,.16) 55%,transparent 75%)}
+html[data-theme="light"] .orbit-caption{background:rgba(255,255,255,.85);border-color:rgba(255,255,255,.95);color:#4a5578;box-shadow:0 8px 22px rgba(20,45,110,.08)}
+html[data-theme="light"] .orbit-chip,html[data-theme="light"] .rail-chip{box-shadow:0 12px 32px rgba(20,45,110,.08),inset 0 1px 0 #fff;border-color:rgba(255,255,255,.95)}
+html[data-theme="light"] .rail-chip:hover{box-shadow:0 14px 34px rgba(29,155,240,.22),inset 0 1px 0 #fff}
+html[data-theme="light"] .hud{background:rgba(255,255,255,.8);border-color:rgba(255,255,255,.95);box-shadow:0 12px 32px rgba(20,45,110,.08),inset 0 1px 0 #fff}
+
+/* ---- spot fixes for inline SVG colours ---- */
+html[data-theme="light"] .rel-bg{fill:rgba(15,23,66,.035);stroke:rgba(15,23,66,.14)}
+html[data-theme="light"] .cash-map .cg{stroke:rgba(15,23,66,.07)}
+html[data-theme="light"] .cash-map .cc{fill:rgba(74,85,120,.45)}
+html[data-theme="light"] .cash-map .cc.on{fill:#0f1742}
+html[data-theme="light"] .cash-map .cl{fill:#68739a}
+html[data-theme="light"] .cash-map .cl.on{fill:#0f1742;font-weight:600}
+html[data-theme="light"] .cash-map .ctl{fill:#be123c}
