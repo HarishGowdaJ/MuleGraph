@@ -1,0 +1,6 @@
+# Local Worker secrets for `npx wrangler dev` — copy to web/.dev.vars. Never commit .dev.vars.
+# In production set it with:  npx wrangler secret put BACKEND_TOKEN
+# Must equal MULEHUNTER_BACKEND_TOKEN in backend/.env
+BACKEND_TOKEN=change-me
+# BACKEND_URL is a plain var in wrangler.jsonc; override locally if needed, e.g.
+# BACKEND_URL=http://localhost:8080

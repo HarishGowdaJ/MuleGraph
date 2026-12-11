@@ -1,0 +1,5 @@
+# Git LFS only for large binary artefacts; source, config, CSV and JSON stay in normal git
+*.parquet filter=lfs diff=lfs merge=lfs -text
+*.zip filter=lfs diff=lfs merge=lfs -text
+*.onnx filter=lfs diff=lfs merge=lfs -text
+*.pt filter=lfs diff=lfs merge=lfs -text

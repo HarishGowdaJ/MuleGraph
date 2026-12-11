@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mulehunter-web",
+  "main": "worker/index.ts",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "routes": [{ "pattern": "mulegraph.000577.xyz", "custom_domain": true }],
+  "vars": { "BACKEND_URL": "https://api.mulegraph.000577.xyz" },
+  "observability": { "enabled": true }
+}
