@@ -33,7 +33,7 @@ html[data-theme="light"] #progress{background:linear-gradient(90deg,#1ad1ff,#256
 /* ---- the primary glass container ---- */
 /* landing: page content sits in one large rounded frosted panel. overflow:clip (not hidden) keeps position:sticky working */
 html[data-theme="light"] #root > main#main{position:relative;z-index:2;width:min(1480px,92vw);margin:84px auto 48px;border-radius:32px;
-  background:var(--panel);border:1.5px solid var(--panel-border);box-shadow:var(--panel-shadow);overflow:clip;isolation:isolate}
+  background:linear-gradient(180deg,var(--panel) 0,var(--panel) var(--hero-h,1800px),rgba(255,255,255,.34) calc(var(--hero-h,1800px) + 520px));border:1.5px solid var(--panel-border);box-shadow:var(--panel-shadow);overflow:clip;isolation:isolate}
 html[data-theme="light"] #root > main#main::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;border-radius:inherit;
   background:linear-gradient(120deg,rgba(255,255,255,.6) 0%,transparent 26%,transparent 72%,rgba(255,255,255,.4) 100%)}
 html[data-theme="light"] #root > main#main::after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:30%;pointer-events:none;z-index:0;

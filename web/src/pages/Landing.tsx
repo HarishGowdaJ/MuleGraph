@@ -1,6 +1,7 @@
 import { useSmoothScroll } from "../lib/useSmoothScroll";
 import { ScrollProgress, CursorGlow } from "../components/Primitives";
 import Nav from "../components/Nav";
+import ScrollBackdrop from "../components/ScrollBackdrop";
 import Hero from "../sections/Hero";
 import Pipeline from "../sections/Pipeline";
 import Typologies from "../sections/Typologies";
@@ -14,7 +15,7 @@ export default function Landing() {
   useSmoothScroll();
   return (
     <>
-      <ScrollProgress /><CursorGlow /><Nav />
+      <ScrollBackdrop /><ScrollProgress /><CursorGlow /><Nav />
       <main id="main" tabIndex={-1}><Hero /><Pipeline /><Typologies /><Causality /><Benchmarks /><Investigation /><Architecture /><Governance /></main>
     </>
   );
